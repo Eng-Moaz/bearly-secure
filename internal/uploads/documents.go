@@ -38,6 +38,9 @@ func StoreDocument(contents []byte, uploadDirectory string, encryptionKeyring Ke
 	if err := os.MkdirAll(uploadDirectory, 0o755); err != nil {
 		return StoredDocument{}, false, fmt.Errorf("create upload directory: %w", err)
 	}
+	if encrypted {
+		extension = ".enc"
+	}
 	storagePath := filepath.Join(uploadDirectory, identifier+extension)
 	if err := writeDocument(storagePath, storedContents, encrypted); err != nil {
 		return StoredDocument{}, false, err
@@ -61,12 +64,20 @@ func detectDocumentType(contents []byte) (string, string, bool) {
 	return "", "", false
 }
 
-func encryptDocument(contents []byte, _ Keyring) (string, bool, error) {
-	return string(contents), false, nil
+func encryptDocument(contents []byte, encryptionKeyring Keyring) (string, bool, error) {
+	encrypted, err := encryptionKeyring.Encrypt(contents)
+	if err != nil {
+		return "", false, fmt.Errorf("Error in encryption: %v", err)
+	}
+	return encrypted, true, nil
 }
 
-func decryptDocument(storedContents string, _ Keyring) ([]byte, error) {
-	return []byte(storedContents), nil
+func decryptDocument(storedContents string, decryptionKey Keyring) ([]byte, error) {
+	encrypted, err := decryptionKey.Decrypt(storedContents)
+	if err != nil {
+		return nil, fmt.Errorf("Error in encryption: %v", err)
+	}
+	return encrypted, nil
 }
 
 func writeDocument(storagePath, storedContents string, encrypted bool) error {
